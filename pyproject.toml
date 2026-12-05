@@ -1,0 +1,83 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "trashtruck"
+version = "2026.12.3"
+description = "Taking Out the Computational Trash — a vendor-neutral optimization toolkit: genetic algorithms, random search, and exact Knapsack solvers with standardized results."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=1.24",
+]
+
+authors = [
+    { name = "Babble Baz", email = "dev@babblebaz.com" }
+]
+
+keywords = [
+    "optimization",
+    "genetic-algorithm",
+    "metaheuristics",
+    "knapsack",
+    "dynamic-programming",
+    "random-search",
+    "combinatorial-optimization",
+]
+
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Intended Audience :: Education",
+    "Topic :: Scientific/Engineering :: Mathematics",
+    "Topic :: Software Development :: Libraries",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Operating System :: OS Independent",
+    "Typing :: Typed",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7",
+    "pytest-cov",
+    "hypothesis>=6",
+    "build",
+    "twine",
+]
+
+[project.urls]
+Homepage = "https://github.com/sgtidwellgit/TrashTruck"
+Changelog = "https://github.com/sgtidwellgit/TrashTruck/blob/main/CHANGELOG.md"
+Issues = "https://github.com/sgtidwellgit/TrashTruck/issues"
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "src/",
+    "tests/",
+    "examples/",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md",
+    "PROJECT.md",
+    "ARCHITECTURE.md",
+    "pyproject.toml",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/trashtruck"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.coverage.run]
+source = ["trashtruck"]
+branch = true

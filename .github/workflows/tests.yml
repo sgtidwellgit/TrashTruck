@@ -1,0 +1,89 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / Python ${{ matrix.python-version }} / numpy ${{ matrix.numpy-version }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python-version: ["3.11", "3.12", "3.13"]
+        numpy-version: ["latest"]
+        include:
+          # Oldest supported NumPy (first release with Python 3.11 wheels)
+          - os: ubuntu-latest
+            python-version: "3.11"
+            numpy-version: "1.24.*"
+          # Windows and macOS on the oldest and newest supported Python
+          - os: windows-latest
+            python-version: "3.11"
+            numpy-version: "latest"
+          - os: windows-latest
+            python-version: "3.13"
+            numpy-version: "latest"
+          - os: macos-latest
+            python-version: "3.11"
+            numpy-version: "latest"
+          - os: macos-latest
+            python-version: "3.13"
+            numpy-version: "latest"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install dependencies
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          if [ "${{ matrix.numpy-version }}" = "latest" ]; then
+            pip install -e ".[dev]"
+          else
+            pip install -e ".[dev]" "numpy==${{ matrix.numpy-version }}"
+          fi
+
+      - name: Run tests
+        run: pytest --cov --cov-report=term-missing
+
+      - name: Run examples
+        shell: bash
+        run: |
+          python examples/knapsack_example.py
+          python examples/custom_binary_example.py
+
+  build:
+    name: Build and check distributions
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build sdist and wheel
+        run: |
+          python -m pip install --upgrade pip build twine
+          python -m build
+          twine check --strict dist/*
+
+      - name: Install the wheel in a clean environment and smoke-test it
+        run: |
+          python -m venv /tmp/clean
+          /tmp/clean/bin/pip install dist/*.whl
+          cd /tmp
+          /tmp/clean/bin/python -c "import trashtruck; from trashtruck import recycle, GeneticAlgorithm, KnapsackDumpster, compact; d = KnapsackDumpster(values=[60, 100, 120], weights=[10, 20, 30], capacity=50); assert compact(d).best_objective == 220.0; assert recycle(d, seed=1).is_feasible; assert GeneticAlgorithm is trashtruck.Recycler; print(trashtruck.__version__)"
