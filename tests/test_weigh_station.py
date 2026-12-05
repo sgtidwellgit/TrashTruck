@@ -107,3 +107,22 @@ def test_status_and_reason_types_enforced():
         make(status="FEASIBLE")
     with pytest.raises(TypeError):
         make(termination_reason="GENERATION_LIMIT")
+
+
+def test_continuous_solution_round_trips_through_json():
+    result = make(
+        algorithm="Particle Swarm Optimization",
+        best_solution=(0.25, -1.5),
+        best_objective=2.3125,
+        termination_reason=TerminationReason.ITERATION_LIMIT,
+    )
+    data = result.to_dict()
+    assert json.loads(json.dumps(data)) == data
+    assert data["best_solution"] == [0.25, -1.5]
+    assert data["termination_reason"] == "ITERATION_LIMIT"
+
+
+def test_termination_reasons():
+    assert {reason.value for reason in TerminationReason} == {
+        "COMPLETED", "GENERATION_LIMIT", "ITERATION_LIMIT", "EVALUATION_BUDGET",
+    }

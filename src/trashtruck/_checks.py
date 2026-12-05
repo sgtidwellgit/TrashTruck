@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import secrets
 from typing import Any
 
@@ -34,6 +35,22 @@ def check_probability(name: str, value: Any) -> float:
     return float(value)
 
 
+def check_real(name: str, value: Any, minimum: float, *, inclusive: bool = True) -> float:
+    """Return ``value`` as a finite ``float`` after checking its type and lower bound.
+
+    With ``inclusive=False`` the value must be strictly greater than ``minimum``.
+    """
+    if isinstance(value, bool) or not isinstance(value, (int, float, np.integer, np.floating)):
+        raise TypeError(f"{name} must be a number, got {type(value).__name__}.")
+    number = float(value)
+    if not math.isfinite(number):
+        raise ValueError(f"{name} must be finite, got {value}.")
+    if number < minimum or (not inclusive and number == minimum):
+        relation = "at least" if inclusive else "greater than"
+        raise ValueError(f"{name} must be {relation} {minimum}, got {value}.")
+    return number
+
+
 def check_seed(seed: Any) -> int | None:
     if seed is None:
         return None
@@ -57,11 +74,15 @@ def result_from_station(
     seed: int | None,
     termination_reason: TerminationReason,
 ) -> WeighStation:
-    """Build a heuristic result (never ``OPTIMAL``) from a station's best record."""
+    """Build a heuristic result (never ``OPTIMAL``) from a station's best record.
+
+    ``tolist`` turns a binary candidate into Python ``int`` values and a
+    continuous one into Python ``float`` values.
+    """
     best = station.best_solution
     return WeighStation(
         algorithm=algorithm,
-        best_solution=None if best is None else tuple(int(bit) for bit in best),
+        best_solution=None if best is None else tuple(best.tolist()),
         best_objective=station.best_objective,
         is_feasible=best is not None,
         status=Status.NO_SOLUTION if best is None else Status.FEASIBLE,

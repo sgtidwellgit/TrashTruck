@@ -11,9 +11,9 @@ don't need to implement the algorithm or know the math behind it.
 > trash. TrashTruck helps developers find the treasures and take out the trash.
 
 TrashTruck is an optimization toolkit first and a scientific experimentation
-framework second. This first release is deliberately small: binary
-optimization, a Genetic Algorithm, Random Search, and three classic 0/1
-Knapsack solvers.
+framework second. It is deliberately small so far: binary optimization with
+a Genetic Algorithm, Random Search and three classic 0/1 Knapsack solvers,
+plus continuous optimization with Particle Swarm Optimization.
 
 ---
 
@@ -23,13 +23,13 @@ Knapsack solvers.
 pip install trashtruck
 ```
 
-- **Python:** 3.11 or newer (tested on 3.11, 3.12 and 3.13)
+- **Python:** 3.11 or newer (tested on 3.11, 3.12, 3.13 and 3.14)
 - **Runtime dependency:** NumPy (≥ 1.24) only
 - Runs on an ordinary CPU and fully offline, with no GPU, network access or telemetry.
 
 ---
 
-## What's in the truck (version 2026.12.3)
+## What's in the truck
 
 Every themed name has a plain technical twin. Both names are **the same
 object**, so use whichever reads better in your code.
@@ -40,7 +40,9 @@ object**, so use whichever reads better in your code.
 |---|---|---|
 | `Dumpster` | `BinaryOptimizationProblem` | Your own binary problem: objective function, direction, optional feasibility and repair functions |
 | `KnapsackDumpster` | `KnapsackProblem` | The 0/1 Knapsack problem |
-| `TrashBag` | `BinaryCandidate` | Type alias for a candidate: a 1-D `int8` NumPy array of 0s and 1s |
+| `SludgeTank` | `ContinuousOptimizationProblem` | Your own continuous problem: lower and upper bounds, objective function, direction, optional feasibility and repair functions |
+| `TrashBag` | `BinaryCandidate` | Type alias for a binary candidate: a 1-D `int8` NumPy array of 0s and 1s |
+| `Sludge` | `ContinuousCandidate` | Type alias for a continuous candidate: a 1-D `float64` NumPy array within the bounds |
 | `SortingStation` | `ObjectiveEvaluator` | Evaluates candidates, counts evaluations, enforces budgets |
 | `WeighStation` | `OptimizationResult` | The standardized result every algorithm returns |
 
@@ -53,9 +55,11 @@ object**, so use whichever reads better in your code.
 | `garbage_picker` | `pick()` | `GarbagePicker` / `GreedyKnapsack` | Greedy Knapsack (value/weight ratio + best single item) | `KnapsackDumpster` | No, but it is guaranteed to reach at least ½ of the optimum |
 | `trash_compactor` | `compact()` | `TrashCompactor` / `DynamicProgrammingKnapsack` | Dynamic Programming | `KnapsackDumpster` | **Yes** |
 | `landfill` | `haul()` | `Landfill` / `BruteForceKnapsack` | Brute Force enumeration | `KnapsackDumpster` (≤ 20 items by default) | **Yes** |
+| `trash_pandas` | `scavenge()` | `TrashPandas` / `ParticleSwarmOptimization` | Particle Swarm Optimization | Any `SludgeTank` | No (heuristic) |
 
 **Supported problem types:** general binary optimization problems that you
-define, and the 0/1 Knapsack problem.
+define, the 0/1 Knapsack problem, and box-constrained continuous problems
+that you define.
 
 ---
 
@@ -147,7 +151,49 @@ feasible one; the algorithms apply it before each evaluation.
 lowest value-per-weight items until the bag fits. Turn it off with
 `repair=False`.
 
-Both examples are in [`examples/`](examples/) and run as-is.
+## Example: your own continuous problem
+
+Particle Swarm Optimization works on any problem whose variables are real
+numbers between a lower and an upper bound. Each candidate arrives as a
+read-only `float64` NumPy array.
+
+Here a recycling depot is placed on a 10 km × 10 km map so that the
+neighborhoods' weekly waste is driven as few tonne-kilometres as possible,
+and the depot stays out of a nature reserve:
+
+```python
+import numpy as np
+from trashtruck import SludgeTank, scavenge
+
+neighborhoods = np.array([[1.0, 2.0], [3.5, 8.0], [6.0, 5.5], [8.5, 1.5], [9.0, 9.0], [4.5, 4.0]])
+tonnes_per_week = np.array([12.0, 30.0, 18.0, 9.0, 25.0, 15.0])
+
+def tonne_kilometres(depot):
+    return float(tonnes_per_week @ np.linalg.norm(neighborhoods - depot, axis=1))
+
+tank = SludgeTank(
+    lower=[0.0, 0.0],
+    upper=[10.0, 10.0],
+    objective=tonne_kilometres,
+    direction="minimize",
+    feasibility=lambda depot: np.linalg.norm(depot - [5.0, 5.0]) >= 1.5,  # optional
+)
+
+result = scavenge(tank, swarm_size=30, iterations=150, seed=7)
+print(result.best_solution, result.best_objective)  # about (5.50, 6.41) and 370.8
+```
+
+The descriptive spelling is
+`ParticleSwarmOptimization(swarm_size=30, iterations=150, seed=7).solve(problem)`
+with a `ContinuousOptimizationProblem`.
+
+The defaults are an inertia weight of about 0.7298 and cognitive and social
+coefficients of about 1.4962, the standard constriction-coefficient setting.
+Every velocity component is clamped to the width of its variable's range
+(`velocity_clamp=1.0`), and a particle that would leave the box stops on its
+boundary.
+
+All three examples are in [`examples/`](examples/) and run as-is.
 
 ---
 
@@ -157,7 +203,7 @@ Every result has a `status`:
 
 | Status | Meaning |
 |---|---|
-| `OPTIMAL` | Mathematically proven optimal. Only the exact solvers (`compact`, `haul`) report this, and only after finishing. |
+| `OPTIMAL` | Mathematically proven optimal. Only the exact Knapsack solvers (`compact`, `haul`) report this, and only after finishing. |
 | `FEASIBLE` | A valid solution with no optimality proof. Heuristics always report this, **even when they happen to hit the optimum**, because matching a value is not a proof. |
 | `NO_SOLUTION` | No feasible candidate was found. `best_solution` and `best_objective` are `None`. |
 
@@ -168,15 +214,15 @@ Every algorithm returns a `WeighStation` (`OptimizationResult`):
 | Field | Meaning |
 |---|---|
 | `algorithm` | Technical name, e.g. `"Genetic Algorithm"` |
-| `best_solution` | Best feasible candidate as a tuple of 0/1, or `None` |
+| `best_solution` | Best feasible candidate as a tuple of 0/1 integers (binary) or floats (continuous), or `None` |
 | `best_objective` | Its objective value, or `None` |
 | `is_feasible` | Whether a feasible solution was found |
 | `status` | `OPTIMAL`, `FEASIBLE`, or `NO_SOLUTION` |
 | `evaluations` | Objective evaluations, counted by the framework (`None` where they don't apply, e.g. dynamic programming) |
-| `iterations` | Generations completed (`None` where they don't apply) |
+| `iterations` | Generations (GA) or iterations (PSO) completed (`None` where they don't apply) |
 | `execution_time` | Wall-clock seconds |
 | `seed` | Seed used (`None` for deterministic algorithms) |
-| `termination_reason` | `COMPLETED`, `GENERATION_LIMIT`, or `EVALUATION_BUDGET` |
+| `termination_reason` | `COMPLETED`, `GENERATION_LIMIT`, `ITERATION_LIMIT`, or `EVALUATION_BUDGET` |
 
 `result.to_dict()` gives a plain, JSON-ready dictionary.
 
@@ -184,7 +230,7 @@ Every algorithm returns a `WeighStation` (`OptimizationResult`):
 
 ## Reproducibility
 
-- Pass `seed=` to `recycle()` / `dive()` for repeatable runs.
+- Pass `seed=` to `recycle()`, `dive()` or `scavenge()` for repeatable runs.
 - With no seed, a fresh one is drawn and **reported in `result.seed`**, so
   you can always replay a run.
 - Each run gets its own random generator. TrashTruck never touches NumPy's
@@ -196,8 +242,9 @@ Every algorithm returns a `WeighStation` (`OptimizationResult`):
 
 ## Budgets and safety limits
 
-- `recycle(..., max_evaluations=N)` and `dive(..., max_evaluations=N)` stop
-  at exactly `N` objective evaluations, even partway through a generation.
+- `recycle(..., max_evaluations=N)`, `dive(..., max_evaluations=N)` and
+  `scavenge(..., max_evaluations=N)` stop at exactly `N` objective
+  evaluations, even partway through a generation or iteration.
 - `compact()` refuses problems whose table would exceed `max_cells`
   (default 50,000,000 cells, about 50 MB). It checks this **before** it
   allocates memory.
@@ -207,14 +254,21 @@ Every algorithm returns a `WeighStation` (`OptimizationResult`):
 
 ## Current limitations
 
-- Only **binary** representations. Continuous, integer, permutation and
-  mixed representations are not available yet.
+- **Binary** and **box-constrained continuous** representations only.
+  Integer, permutation and mixed representations are not available yet.
+- Particle Swarm Optimization works on continuous problems only; there is no
+  binary PSO. The binary algorithms do not accept continuous problems.
+- Constraints beyond the bounds are handled feasibility-first: infeasible
+  positions are all equally bad. If PSO never finds a feasible position, it
+  has nothing to steer toward, so start it in a region where feasible points
+  are common or supply a `repair=` function.
 - The only built-in problem is **0/1 Knapsack**. The exact and greedy solvers
-  work only on it.
+  work only on it. Continuous problems are defined by you.
 - The Knapsack solvers need integer weights (≥ 1), an integer capacity
   (≥ 0) and non-negative values.
 - The Genetic Algorithm has one configuration: tournament selection,
   single-point crossover, per-gene bit-flip mutation and elitism.
+- Particle Swarm Optimization uses the global-best topology only.
 - No benchmarking, statistics, plotting, parallel evaluation or
   multi-objective support yet.
 
@@ -223,7 +277,6 @@ Every algorithm returns a `WeighStation` (`OptimizationResult`):
 Planned direction only. None of the following is available today, and each
 step needs separate approval:
 
-- **Trash Pandas:** Particle Swarm Optimization, alongside continuous representations
 - **Junkyard Dogs:** Grey Wolf Optimizer. **Dumpster Bats:** Bat Algorithm
 - More Genetic Algorithm operators and selection strategies
 - **Collection Route, Waste Audit, Recycling Report:** rigorous benchmarking and statistical comparison

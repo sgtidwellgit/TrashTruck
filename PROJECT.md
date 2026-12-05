@@ -121,6 +121,18 @@ Creative names must never cost technical clarity:
 Supporting, non-themed module: `exceptions` (`TrashTruckError`,
 `ObjectiveError`, `EvaluationBudgetExhausted`, `ProblemTooLarge`).
 
+### 3.1a Naming registry — implemented in Phase 2 (approved 2026-12-04, unreleased)
+
+| Module | Technical responsibility | Themed class | Descriptive alias | Public function |
+|---|---|---|---|---|
+| `sludge_tank` | Box-constrained continuous problem definitions | `SludgeTank` | `ContinuousOptimizationProblem` | — |
+| `sludge_tank` | Continuous candidate representation | `Sludge` (type alias) | `ContinuousCandidate` | — |
+| `trash_pandas` | Particle Swarm Optimization | `TrashPandas` | `ParticleSwarmOptimization` | `scavenge()` |
+
+`SludgeTank`/`Sludge` were chosen by the owner on 2026-12-04 (sludge flows
+continuously, unlike discrete trash bags). `TerminationReason`
+gained `ITERATION_LIMIT`.
+
 ### 3.2 Naming registry — reserved for future work
 
 These names are **reserved assignments, not authorization to implement**.
@@ -129,7 +141,6 @@ functionality.
 
 | Future module | Technical responsibility | Proposed public function |
 |---|---|---|
-| `trash_pandas` | Particle Swarm Optimization | `scavenge()` |
 | `junkyard_dogs` | Grey Wolf Optimizer | `hunt()` |
 | `dumpster_bats` | Bat Algorithm | `echolocate()` |
 | `ant_infestation` | Ant Colony Optimization | `follow_trail()` |
@@ -285,7 +296,7 @@ automatically.
 | Release / phase | Focus |
 |---|---|
 | `2026.12.3` | Binary optimization foundation, Recycler, Dumpster Diver, conventional Knapsack solvers |
-| Phase 2 | Continuous representations and Trash Pandas (Particle Swarm Optimization) |
+| Phase 2 | Continuous representations and Trash Pandas (Particle Swarm Optimization). **Implemented 2026-12-04, not yet released.** Continuous only: binary PSO was deferred by owner decision |
 | Phase 3 | Junkyard Dogs (Grey Wolf Optimizer) and Dumpster Bats (Bat Algorithm) |
 | Phase 4 | More Genetic Algorithm operators, selection and replacement strategies |
 | Phase 5 | Collection Route, Waste Audit, Recycling Report (scientific benchmarking) |
@@ -356,3 +367,25 @@ Routine decisions made without explicit owner guidance during `2026.12.3`:
 | Exceptions subclass both `TrashTruckError` and the matching built-in (`ValueError`/`RuntimeError`) | Callers can catch either |
 | Descriptive alias `ObjectiveEvaluator` added for `SortingStation`, and `BinaryCandidate` for `TrashBag` | Every themed public name has a descriptive twin |
 | Python 3.11 floor; NumPy ≥ 1.24 | 1.24 is the oldest NumPy release with Python 3.11 wheels; CI tests it |
+
+Routine decisions made without explicit owner guidance during Phase 2
+(owner decisions: the `SludgeTank`/`Sludge` names, and continuous-only PSO):
+
+| Decision | Rationale |
+|---|---|
+| A private base class `FunctionProblem` (`_problem.py`) now holds the function-handling shared by `Dumpster` and `SludgeTank`; subclasses only define `validate` | One implementation of calling, checking and wrapping user functions; `Dumpster`'s public API is unchanged |
+| `SludgeTank` is not a `Dumpster` subclass | Binary algorithms must reject continuous problems through their existing `isinstance` checks |
+| `SludgeTank` bounds must be finite with each lower strictly below its upper; bounds are inclusive; candidates outside them are rejected with `ValueError` | PSO samples inside the box, so the box must be finite; equal bounds would make a variable a constant |
+| `SortingStation` accepts any `FunctionProblem` | One evaluation path for both representations |
+| `best_solution` holds Python `float`s for continuous problems (built with `ndarray.tolist()`) | Same immutable, JSON-friendly tuple contract as binary results |
+| New `TerminationReason.ITERATION_LIMIT` for PSO | "Generation" is GA terminology; reusing `GENERATION_LIMIT` would mislabel PSO runs |
+| PSO is the global-best, synchronous, inertia-weight form | The standard form; local-best topologies can be added later as an option |
+| PSO defaults: 30 particles, 100 iterations, `w = χ ≈ 0.7298`, `c1 = c2 = 2.05χ ≈ 1.4962` (constriction coefficient with `φ = 4.1`, computed from the formula rather than hard-coded) | Common, well-studied starting point; documented as untuned |
+| Velocity clamp is `velocity_clamp × (upper − lower)` per variable, default 1.0 | Limits explosion without hiding the constriction behaviour |
+| Initial velocity is half the difference between the start and a second uniform random point | Bounded by the box, so no particle starts by flying out |
+| A particle that leaves the box is placed on the crossed boundary and that velocity component is set to 0 | Simple, keeps every evaluated position valid |
+| Feasibility-first comparison, strict improvement for personal bests; the first particle wins ties for the global best | Same rule as the GA; deterministic |
+| Repair is Lamarckian (the repaired position replaces the particle's position) | Same as the GA |
+| A partial iteration cut off by the budget is not counted in `iterations`, but personal bests from it are kept | Same counting rule as the GA; the station's best record already includes those evaluations |
+| `swarm_size` may be 1 and `iterations` may be 0 | Valid edge cases (a single particle still moves toward its own best; 0 evaluates the initial swarm) |
+| Coefficients must be finite and ≥ 0; `velocity_clamp` must be > 0 | Negative coefficients are outside standard PSO |

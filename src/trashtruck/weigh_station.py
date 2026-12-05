@@ -49,12 +49,16 @@ class TerminationReason(str, Enum):
 
     * ``COMPLETED`` — the algorithm ran to its natural end (an exact solver
       finished, or the greedy construction finished).
-    * ``GENERATION_LIMIT`` — the configured number of generations ran.
+    * ``GENERATION_LIMIT`` — the configured number of generations ran
+      (Genetic Algorithm).
+    * ``ITERATION_LIMIT`` — the configured number of iterations ran
+      (Particle Swarm Optimization).
     * ``EVALUATION_BUDGET`` — the objective evaluation budget ran out.
     """
 
     COMPLETED = "COMPLETED"
     GENERATION_LIMIT = "GENERATION_LIMIT"
+    ITERATION_LIMIT = "ITERATION_LIMIT"
     EVALUATION_BUDGET = "EVALUATION_BUDGET"
 
     def __str__(self) -> str:
@@ -67,8 +71,9 @@ class WeighStation:
 
     Attributes:
         algorithm: Technical name of the algorithm, e.g. ``"Genetic Algorithm"``.
-        best_solution: The best feasible candidate found, as a tuple of 0/1
-            integers, or ``None`` if no feasible candidate was found.
+        best_solution: The best feasible candidate found, or ``None`` if no
+            feasible candidate was found. For a binary problem it is a tuple
+            of 0/1 integers; for a continuous problem, a tuple of floats.
         best_objective: Objective value of ``best_solution``, or ``None``.
         is_feasible: Whether a feasible solution was found.
         status: A :class:`Status`.
@@ -84,7 +89,7 @@ class WeighStation:
     """
 
     algorithm: str
-    best_solution: tuple[int, ...] | None
+    best_solution: tuple[int, ...] | tuple[float, ...] | None
     best_objective: float | None
     is_feasible: bool
     status: Status
@@ -119,7 +124,7 @@ class WeighStation:
         """Return the result as a dictionary of JSON-compatible values.
 
         Enums become their string values and the solution becomes a list of
-        integers (or ``None``). The output can be passed to ``json.dumps``.
+        integers or floats (or ``None``). The output can be passed to ``json.dumps``.
         """
         return {
             "algorithm": self.algorithm,

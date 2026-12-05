@@ -1,6 +1,8 @@
 """Sorting Station — objective evaluation, counting, and budget enforcement.
 
-The :class:`SortingStation` sits between an algorithm and a problem. Every
+The :class:`SortingStation` sits between an algorithm and a problem, binary
+(:class:`~trashtruck.Dumpster`) or continuous
+(:class:`~trashtruck.SludgeTank`). Every
 candidate an algorithm wants scored goes through :meth:`SortingStation.evaluate`,
 which:
 
@@ -26,8 +28,10 @@ from typing import Any, NamedTuple
 import numpy as np
 import numpy.typing as npt
 
+from trashtruck._problem import FunctionProblem
 from trashtruck.dumpster import Dumpster
 from trashtruck.exceptions import EvaluationBudgetExhausted
+from trashtruck.sludge_tank import Sludge, SludgeTank
 from trashtruck.trash_bag import TrashBag
 
 __all__ = ["Evaluation", "SortingStation", "ObjectiveEvaluator"]
@@ -37,12 +41,14 @@ class Evaluation(NamedTuple):
     """The outcome of evaluating one candidate.
 
     Attributes:
-        candidate: The candidate actually evaluated (after any repair).
+        candidate: The candidate actually evaluated (after any repair): a
+            :data:`~trashtruck.TrashBag` for a binary problem or a
+            :data:`~trashtruck.Sludge` for a continuous one.
         objective: Its objective value.
         feasible: Whether it satisfies the problem's constraints.
     """
 
-    candidate: TrashBag
+    candidate: TrashBag | Sludge
     objective: float
     feasible: bool
 
@@ -54,7 +60,8 @@ class SortingStation:
     best-so-far record never leak between runs.
 
     Args:
-        problem: The :class:`~trashtruck.Dumpster` to evaluate against.
+        problem: The :class:`~trashtruck.Dumpster` or
+            :class:`~trashtruck.SludgeTank` to evaluate against.
         max_evaluations: Maximum number of objective evaluations, or ``None``
             for no limit.
         apply_repair: Whether to pass candidates through the problem's repair
@@ -62,9 +69,9 @@ class SortingStation:
             no repair).
     """
 
-    def __init__(self, problem: Dumpster, max_evaluations: int | None = None, apply_repair: bool = True) -> None:
-        if not isinstance(problem, Dumpster):
-            raise TypeError(f"problem must be a Dumpster, got {type(problem).__name__}.")
+    def __init__(self, problem: Dumpster | SludgeTank, max_evaluations: int | None = None, apply_repair: bool = True) -> None:
+        if not isinstance(problem, FunctionProblem):
+            raise TypeError(f"problem must be a Dumpster or SludgeTank, got {type(problem).__name__}.")
         if max_evaluations is not None:
             if isinstance(max_evaluations, bool) or not isinstance(max_evaluations, (int, np.integer)):
                 raise TypeError("max_evaluations must be an integer or None.")
@@ -75,11 +82,11 @@ class SortingStation:
         self._max_evaluations = max_evaluations
         self._apply_repair = apply_repair
         self._evaluations = 0
-        self._best_solution: TrashBag | None = None
+        self._best_solution: TrashBag | Sludge | None = None
         self._best_objective: float | None = None
 
     @property
-    def problem(self) -> Dumpster:
+    def problem(self) -> Dumpster | SludgeTank:
         """The problem being evaluated."""
         return self._problem
 
@@ -106,7 +113,7 @@ class SortingStation:
         return self._max_evaluations is not None and self._evaluations >= self._max_evaluations
 
     @property
-    def best_solution(self) -> TrashBag | None:
+    def best_solution(self) -> TrashBag | Sludge | None:
         """Copy of the best feasible candidate evaluated so far, or ``None``."""
         return None if self._best_solution is None else self._best_solution.copy()
 
@@ -126,21 +133,21 @@ class SortingStation:
 
         Raises:
             EvaluationBudgetExhausted: If the budget has already run out.
-            ValueError: If the candidate is not a valid binary candidate.
+            TypeError, ValueError: If the candidate is not valid for the problem.
             ObjectiveError: If a problem function fails.
         """
         if self.exhausted:
             raise EvaluationBudgetExhausted(f"The evaluation budget of {self._max_evaluations} is exhausted.")
-        bag = self._problem.validate(candidate)
+        checked = self._problem.validate(candidate)
         if self._apply_repair and self._problem.has_repair:
-            bag = self._problem._repair_of(bag)
-        feasible = self._problem._feasible_of(bag)
-        objective = self._problem._objective_of(bag)
+            checked = self._problem._repair_of(checked)
+        feasible = self._problem._feasible_of(checked)
+        objective = self._problem._objective_of(checked)
         self._evaluations += 1
         if feasible and (self._best_objective is None or self.is_better(objective, self._best_objective)):
-            self._best_solution = bag.copy()
+            self._best_solution = checked.copy()
             self._best_objective = objective
-        return Evaluation(bag, objective, feasible)
+        return Evaluation(checked, objective, feasible)
 
 
 ObjectiveEvaluator = SortingStation

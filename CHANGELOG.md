@@ -6,7 +6,26 @@ calendar versioning (`YYYY.M.D`).
 
 ## [Unreleased]
 
+### Added
+
+- `sludge_tank`: `SludgeTank` / `ContinuousOptimizationProblem`, a
+  box-constrained continuous problem built from finite lower and upper
+  bounds, a user objective, a direction, and optional feasibility and repair
+  functions. `Sludge` / `ContinuousCandidate`, the `float64` candidate type
+  alias.
+- `trash_pandas`: `scavenge()` / `TrashPandas` / `ParticleSwarmOptimization`,
+  global-best Particle Swarm Optimization with an inertia weight,
+  constriction-equivalent default coefficients, velocity clamping, boundary
+  handling, evaluation budgets and seeding. Continuous problems only.
+- `TerminationReason.ITERATION_LIMIT`.
+- `examples/continuous_example.py`.
+
 ### Changed
+
+- `SortingStation` and `WeighStation` handle continuous problems;
+  `best_solution` holds floats for them.
+- The function handling shared by `Dumpster` and `SludgeTank` moved into a
+  private base class. `Dumpster`'s public behaviour is unchanged.
 
 - CI now tests Python 3.14 (Ubuntu, Windows, macOS) and uses Node 24 based
   GitHub Actions (`actions/checkout@v7`, `actions/setup-python@v7`).

@@ -7,20 +7,23 @@ transparent result.
 Every themed name has a descriptive technical twin. Both point at the same
 implementation:
 
-=====================  ==============================  =================
-Themed                 Descriptive                     Convenience call
-=====================  ==============================  =================
+=====================  =================================  =================
+Themed                 Descriptive                        Convenience call
+=====================  =================================  =================
 ``Dumpster``           ``BinaryOptimizationProblem``
 ``KnapsackDumpster``   ``KnapsackProblem``
+``SludgeTank``         ``ContinuousOptimizationProblem``
 ``TrashBag``           ``BinaryCandidate``
+``Sludge``             ``ContinuousCandidate``
 ``SortingStation``     ``ObjectiveEvaluator``
 ``WeighStation``       ``OptimizationResult``
-``Recycler``           ``GeneticAlgorithm``            ``recycle()``
-``DumpsterDiver``      ``RandomSearch``                ``dive()``
-``GarbagePicker``      ``GreedyKnapsack``              ``pick()``
-``TrashCompactor``     ``DynamicProgrammingKnapsack``  ``compact()``
-``Landfill``           ``BruteForceKnapsack``          ``haul()``
-=====================  ==============================  =================
+``Recycler``           ``GeneticAlgorithm``               ``recycle()``
+``DumpsterDiver``      ``RandomSearch``                   ``dive()``
+``GarbagePicker``      ``GreedyKnapsack``                 ``pick()``
+``TrashCompactor``     ``DynamicProgrammingKnapsack``     ``compact()``
+``Landfill``           ``BruteForceKnapsack``             ``haul()``
+``TrashPandas``        ``ParticleSwarmOptimization``      ``scavenge()``
+=====================  =================================  =================
 """
 
 import logging
@@ -41,9 +44,16 @@ from trashtruck.exceptions import (
 from trashtruck.garbage_picker import GarbagePicker, GreedyKnapsack, pick
 from trashtruck.landfill import BruteForceKnapsack, Landfill, haul
 from trashtruck.recycler import GeneticAlgorithm, Recycler, recycle
+from trashtruck.sludge_tank import (
+    ContinuousCandidate,
+    ContinuousOptimizationProblem,
+    Sludge,
+    SludgeTank,
+)
 from trashtruck.sorting_station import Evaluation, ObjectiveEvaluator, SortingStation
 from trashtruck.trash_bag import BinaryCandidate, TrashBag
 from trashtruck.trash_compactor import DynamicProgrammingKnapsack, TrashCompactor, compact
+from trashtruck.trash_pandas import ParticleSwarmOptimization, TrashPandas, scavenge
 from trashtruck.weigh_station import (
     OptimizationResult,
     Status,
@@ -64,9 +74,13 @@ __all__ = [
     "BinaryOptimizationProblem",
     "KnapsackDumpster",
     "KnapsackProblem",
+    "SludgeTank",
+    "ContinuousOptimizationProblem",
     # Candidates and evaluation
     "TrashBag",
     "BinaryCandidate",
+    "Sludge",
+    "ContinuousCandidate",
     "SortingStation",
     "ObjectiveEvaluator",
     "Evaluation",
@@ -91,6 +105,9 @@ __all__ = [
     "Landfill",
     "BruteForceKnapsack",
     "haul",
+    "TrashPandas",
+    "ParticleSwarmOptimization",
+    "scavenge",
     # Exceptions
     "TrashTruckError",
     "ObjectiveError",
