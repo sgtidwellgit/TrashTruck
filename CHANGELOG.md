@@ -6,6 +6,12 @@ calendar versioning (`YYYY.M.D`).
 
 ## [Unreleased]
 
+### Changed
+
+- CI now tests Python 3.14 (Ubuntu, Windows, macOS) and uses Node 24 based
+  GitHub Actions (`actions/checkout@v7`, `actions/setup-python@v7`).
+- Added the Python 3.14 classifier.
+
 ## [2026.12.3] - 2026-12-03
 
 First release. A small, working binary-optimization foundation.
