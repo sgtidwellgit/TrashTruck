@@ -2,11 +2,15 @@ import importlib.metadata
 import json
 import logging
 
+import pytest
+
 import trashtruck
 
 THEMED_TO_DESCRIPTIVE = {
     "Dumpster": "BinaryOptimizationProblem",
     "KnapsackDumpster": "KnapsackProblem",
+    "SludgeTank": "ContinuousOptimizationProblem",
+    "Sludge": "ContinuousCandidate",
     "TrashBag": "BinaryCandidate",
     "SortingStation": "ObjectiveEvaluator",
     "WeighStation": "OptimizationResult",
@@ -15,6 +19,7 @@ THEMED_TO_DESCRIPTIVE = {
     "GarbagePicker": "GreedyKnapsack",
     "TrashCompactor": "DynamicProgrammingKnapsack",
     "Landfill": "BruteForceKnapsack",
+    "TrashPandas": "ParticleSwarmOptimization",
 }
 
 CONVENIENCE = {
@@ -23,6 +28,7 @@ CONVENIENCE = {
     "pick": "garbage_picker",
     "compact": "trash_compactor",
     "haul": "landfill",
+    "scavenge": "trash_pandas",
 }
 
 
@@ -39,15 +45,19 @@ def test_themed_imports():
         KnapsackDumpster,
         Landfill,
         Recycler,
+        Sludge,
+        SludgeTank,
         SortingStation,
         TrashBag,
         TrashCompactor,
+        TrashPandas,
         WeighStation,
         compact,
         dive,
         haul,
         pick,
         recycle,
+        scavenge,
     )
 
 
@@ -55,11 +65,14 @@ def test_descriptive_imports():
     from trashtruck import (  # noqa: F401
         BinaryOptimizationProblem,
         BruteForceKnapsack,
+        ContinuousCandidate,
+        ContinuousOptimizationProblem,
         DynamicProgrammingKnapsack,
         GeneticAlgorithm,
         GreedyKnapsack,
         KnapsackProblem,
         OptimizationResult,
+        ParticleSwarmOptimization,
         RandomSearch,
     )
 
@@ -116,3 +129,28 @@ def test_custom_binary_problem_workflow():
     result = trashtruck.recycle(dumpster, population_size=50, generations=100, seed=42)
     assert result.best_objective == sum(result.best_solution)
     assert len(result.best_solution) == 20
+
+
+def test_continuous_workflow_themed_and_descriptive():
+    tank = trashtruck.SludgeTank(
+        lower=[-5.0, -5.0], upper=[5.0, 5.0], objective=lambda x: float((x**2).sum()), direction="minimize"
+    )
+    themed = trashtruck.scavenge(tank, swarm_size=20, iterations=50, seed=42)
+    problem = trashtruck.ContinuousOptimizationProblem(
+        lower=[-5.0, -5.0], upper=[5.0, 5.0], objective=lambda x: float((x**2).sum()), direction="minimize"
+    )
+    descriptive = trashtruck.ParticleSwarmOptimization(swarm_size=20, iterations=50, seed=42).solve(problem)
+    assert themed.best_solution == descriptive.best_solution
+    assert themed.status.value == "FEASIBLE"
+    json.dumps(themed.to_dict())
+
+
+def test_algorithms_reject_the_other_representation():
+    tank = trashtruck.SludgeTank([0.0], [1.0], lambda x: float(x[0]), "maximize")
+    binary = trashtruck.Dumpster(dimensions=3, objective=lambda bag: int(bag.sum()), direction="maximize")
+    for run in (trashtruck.recycle, lambda p: trashtruck.dive(p, 10), trashtruck.pick, trashtruck.compact,
+                trashtruck.haul):
+        with pytest.raises(TypeError):
+            run(tank)
+    with pytest.raises(TypeError):
+        trashtruck.scavenge(binary)

@@ -1,8 +1,9 @@
 import math
 
+import numpy as np
 import pytest
 
-from trashtruck import Dumpster, ObjectiveEvaluator, SortingStation
+from trashtruck import Dumpster, ObjectiveEvaluator, SludgeTank, SortingStation
 from trashtruck.exceptions import EvaluationBudgetExhausted, ObjectiveError
 
 
@@ -138,3 +139,29 @@ class TestFailures:
     def test_invalid_candidate(self):
         with pytest.raises(ValueError):
             SortingStation(make()).evaluate([0, 1])
+
+
+class TestContinuousProblems:
+    def tank(self, **kwargs):
+        return SludgeTank([-1.0, -1.0], [1.0, 1.0], lambda x: float((x**2).sum()), "minimize", **kwargs)
+
+    def test_evaluates_continuous_candidates(self):
+        station = SortingStation(self.tank(), 3)
+        evaluation = station.evaluate([0.5, -0.5])
+        assert evaluation.candidate.dtype == np.float64
+        assert evaluation.objective == 0.5 and evaluation.feasible
+        station.evaluate([0.1, 0.0])
+        station.evaluate([1.0, 1.0])
+        assert station.best_objective == pytest.approx(0.01)
+        assert station.best_solution.tolist() == [0.1, 0.0]
+        assert station.exhausted
+
+    def test_out_of_bounds_candidate_rejected_without_counting(self):
+        station = SortingStation(self.tank())
+        with pytest.raises(ValueError):
+            station.evaluate([2.0, 0.0])
+        assert station.evaluations == 0
+
+    def test_continuous_repair_applied(self):
+        station = SortingStation(self.tank(repair=lambda x: np.clip(x, 0.0, 1.0)))
+        assert station.evaluate([-0.5, 0.5]).candidate.tolist() == [0.0, 0.5]

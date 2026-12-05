@@ -64,6 +64,7 @@ jobs:
         run: |
           python examples/knapsack_example.py
           python examples/custom_binary_example.py
+          python examples/continuous_example.py
 
   build:
     name: Build and check distributions
